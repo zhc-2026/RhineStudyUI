@@ -17,6 +17,16 @@ __pycache__/
 .env.*
 !.env.example
 
+# Personal study data written by the local dev server; never commit
+data/
+.DS_Store
+**/.DS_Store
+
+# Personal plans placed in the auto-load folder; keep the note only
+plans/*.js
+plans/*.json
+!plans/README.txt
+
 reference/local-files-connection.js
 
 # Local integration checkout
