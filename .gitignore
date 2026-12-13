@@ -22,6 +22,17 @@ data/
 .DS_Store
 **/.DS_Store
 
+# 编辑器与本地日志
+.trae/
+.vscode/
+.idea/
+*.log
+
+# 网易云插件从官方市场下载后放在这里，体积大，不入库
+music-plugins/
+# setup 脚本自动克隆的 MusicBridge
+vendor/
+
 # Personal plans placed in the auto-load folder; keep the note only
 plans/*.js
 plans/*.json

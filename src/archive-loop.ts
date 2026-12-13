@@ -1,4 +1,4 @@
-import { archiveColumns, columnFiles, fileLocation } from "./data.ts";
+import { catalogCell, catalogIndex, columnCount, filesOfLane } from "./catalog.ts";
 
 export type ArchiveCell = { lane: number; row: number };
 export type ArchiveNavigation =
@@ -25,8 +25,13 @@ export function nearestOccurrence(
 }
 
 export function fileAtCell({ lane, row }: ArchiveCell) {
-  const files = columnFiles(wrap(lane, archiveColumns.length));
-  return files[wrap(row - 12, files.length)];
+  if (!filesOfLane(lane).length) return null;
+  return catalogIndex({ lane, row });
+}
+
+/** 把任意列号映射到 9 个循环实例里的位置，避免超出实例池。 */
+export function poolSlot(cell: ArchiveCell) {
+  return wrap(cell.lane, LOOP_COLUMNS) * LOOP_ROWS + wrap(cell.row, LOOP_ROWS);
 }
 
 export function selectionCell(
@@ -35,11 +40,11 @@ export function selectionCell(
   navigation?: ArchiveNavigation,
 ): ArchiveCell {
   if (navigation && "cell" in navigation) return { ...navigation.cell };
-  const next = fileLocation(index);
+  const next = catalogCell(index);
   const row = nearestOccurrence(
     next.row,
     current.row,
-    columnFiles(next.lane).length,
+    Math.max(1, filesOfLane(next.lane).length),
   );
   if (navigation?.axis === "row") {
     return { lane: current.lane, row: current.row + navigation.direction };
@@ -48,13 +53,11 @@ export function selectionCell(
     lane:
       navigation?.axis === "lane"
         ? current.lane + navigation.direction
-        : nearestOccurrence(next.lane, current.lane, archiveColumns.length),
+        : nearestOccurrence(next.lane, current.lane, Math.max(1, columnCount())),
     row,
   };
 }
 
-// Preserve the reference animation's original first 160 instances. The four
-// extra columns form a hidden margin on either side during interactive use.
 export function poolCell(index: number): ArchiveCell {
   return {
     lane: POOL_LANES[Math.floor(index / LOOP_ROWS)],

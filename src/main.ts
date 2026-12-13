@@ -25,10 +25,19 @@ import { wrap, type ArchiveNavigation } from "./archive-loop";
 import {
   records,
   categories,
-  archiveColumns,
-  columnFiles,
-  fileLocation,
 } from "./data";
+import {
+  bindJournal,
+  catalogCell,
+  catalogIndex,
+  cellOfArchive,
+  codeNumber,
+  columnCount,
+  columnNames,
+  fileAtIndex,
+  filesOfLane,
+  type CatalogFile,
+} from "./catalog";
 import { TerminalAudio } from "./audio";
 import { audioSettingsMarkup } from "./audio-settings";
 import {
@@ -70,12 +79,14 @@ const navIcon = (kind: "plan" | "focus" | "music" | "journal") => {
   return `<span class="nav-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]}</svg></span>`;
 };
 import "./study.css";
+import "./music.css";
 import { StudyStore } from "./study-store";
 import { StudyPlanPage } from "./study-plan";
 import { FocusTimer } from "./focus-timer";
 import { StudyPrompts } from "./study-prompts";
 import { Journal, JournalPage, JournalReader } from "./journal";
 import { MusicPlayer } from "./music";
+import { MusicPage, type PageTab } from "./music-page";
 import { PluginHost } from "./plugins";
 import { initPersistence, persistenceAvailable } from "./persist";
 
@@ -93,7 +104,7 @@ $("#stage").innerHTML = `
     <button data-action="saved" aria-label="查看收藏档案" title="收藏档案">＋ SAVED <span id="saved-count">00</span></button>
     <button data-action="plan" title="学习计划">${navIcon("plan")} STUDY PLAN <span class="key">P</span></button>
     <button data-action="focus" title="专注计时">${navIcon("focus")} FOCUS <span id="focus-nav-time" class="focus-nav-time"></span></button>
-    <button data-action="music" title="本地音乐">${navIcon("music")} MUSIC <span class="key">M</span></button>
+    <button data-action="music" title="音乐">${navIcon("music")} MUSIC <span class="key">M</span></button>
     <button data-action="journal" title="学习日志">${navIcon("journal")} JOURNAL <span class="key">J</span></button>
     <button class="settings-button" data-action="settings" aria-label="系统设置" title="系统设置"><span class="settings-glyph" aria-hidden="true">◷</span><span class="settings-label">设置</span></button>
   </nav>
@@ -112,7 +123,7 @@ $("#stage").innerHTML = `
     <div id="hover-label" class="hover-label" hidden>X-<span id="hover-code">001</span> / <span id="hover-title"></span></div>
     <div class="archive-counter"><span class="tiny-label">ARCHIVE / SELECT</span><div><span id="selected-number">01</span><i>/</i><span class="count-total">12</span></div></div>
     <div class="archive-navigation"><button data-action="prev" aria-label="上一个档案">↑</button><div id="file-ticks" class="file-ticks"></div><button data-action="next" aria-label="下一个档案">↓</button></div>
-    <div class="column-navigation"><button data-action="column-prev" aria-label="上一列">←</button><div><span id="column-number">COLUMN <span id="column-index">03</span> / 05</span><strong id="column-name">机构档案</strong></div><button data-action="column-next" aria-label="下一列">→</button></div>
+    <div class="column-navigation"><button data-action="column-prev" aria-label="上一列">←</button><div><span id="column-number">COLUMN <span id="column-index">03</span> / <span id="column-total">05</span></span><strong id="column-name">机构档案</strong></div><button data-action="column-next" aria-label="下一列">→</button></div>
     <div class="archive-hint"><kbd>←</kbd> <kbd>→</kbd> 切换列 <span>／</span> <kbd>↑</kbd> <kbd>↓</kbd> 前后档案 <span>／</span> <kbd>ENTER</kbd> 读取</div>
   </section>
   <section id="detail-ui" class="detail-ui" aria-label="档案内容" hidden>
@@ -286,6 +297,7 @@ $(".mobile-entry").inert = true;
 const studyStore = new StudyStore();
 void importFolderPlans(studyStore, notify);
 const journal = new Journal();
+bindJournal(journal);
 let pluginHost: PluginHost;
 function syncFocusNav() {
   const label = document.getElementById("focus-nav-time");
@@ -324,6 +336,13 @@ const musicPlayer = new MusicPlayer($("#stage"), {
     localMusicPlaying = playing;
     configureAudio();
   },
+  onRequestPage: (tab) => openMusicPage(tab as PageTab | undefined),
+  onError: (message) => musicPage.showError(message),
+});
+const musicPage = new MusicPage($("#stage"), {
+  notify: (message) => notify(message),
+  play: (sound) => audio.play(sound),
+  player: musicPlayer,
 });
 pluginHost = new PluginHost($("#stage"), {
   notify: (message) => notify(message),
@@ -346,6 +365,7 @@ function openStudyPlan(section: "weekly" | "daily" | "custom" = "daily") {
   if (!ready) return;
   const open = () => {
     journalReader.close();
+    musicPage.close();
     planPage.open(section);
     audio.play("page-open");
   };
@@ -356,16 +376,23 @@ function openJournal(options?: { fileId?: string; title?: string; entryId?: stri
   if (!ready) return;
   const open = () => {
     journalReader.close();
+    musicPage.close();
     journalPage.open(options);
     audio.play("page-open");
   };
   if (modal) closeModal(open);
   else open();
 }
-function openMusic() {
+function openMusicPage(tab?: PageTab) {
   if (!ready) return;
-  musicPlayer.toggle();
+  journalReader.close();
+  planPage.close();
+  musicPage.open(tab);
+  musicPlayer.reveal();
   audio.play("ui-tick");
+}
+function openMusic() {
+  openMusicPage();
 }
 function syncBrandStatus() {
   const clock = document.getElementById("bs-clock");
@@ -397,6 +424,9 @@ journal.changed = () => {
   journalPageChanged();
   refreshJournal();
   pluginHost.emit("journal-change");
+  if (activeFile?.kind === "journal") activeFile = fileAtIndex(catalogIndex(activeCell));
+  ensureColumnMemory();
+  if (ready && mode === "archive") updateSelection();
 };
 
 const entry = !isWallpaper && !reviewEntry && (prefs.sound || prefs.music) ? new StartupGate({
@@ -416,8 +446,17 @@ let resumeCell: { lane: number; row: number } | undefined;
 let resumeSelection = -1;
 let viewer: ModelViewer | undefined;
 const accessLog: { id: string; time: string }[] = [];
-const columnMemory = archiveColumns.map((_, lane) => columnFiles(lane)[0]);
+let activeFile: CatalogFile | null = null;
+let activeCell = cellOfArchive(0);
+activeFile = fileAtIndex(catalogIndex(activeCell));
+const columnMemory: number[] = [];
+function ensureColumnMemory() {
+  const total = columnCount();
+  while (columnMemory.length < total) columnMemory.push(0);
+  columnMemory.length = total;
+}
 function recordAccess() {
+  if (activeFile?.kind !== "archive") return;
   accessLog.unshift({
     id: records[selected].id,
     time: new Date().toLocaleTimeString("en-GB"),
@@ -519,12 +558,6 @@ window.visualViewport?.addEventListener("resize", fit);
 window.visualViewport?.addEventListener("scroll", fit);
 matchMedia("(pointer: coarse)").addEventListener("change", fit);
 fit();
-$("#file-ticks").innerHTML = columnFiles(fileLocation(selected).lane)
-  .map(
-    (index) => `<button data-select="${index}"></button>`,
-  )
-  .join("");
-const fileTicks = [...$("#file-ticks").querySelectorAll<HTMLButtonElement>("button")];
 
 function setMode(next: Mode) {
   if (workbench?.enabled && next === "detail") next = "archive";
@@ -578,50 +611,90 @@ function setMode(next: Mode) {
     }
   }
 }
+const sameFile = (a: CatalogFile | null, b: CatalogFile | null) =>
+  Boolean(a && b && a.kind === b.kind && a.code === b.code && a.category === b.category);
+
 function select(index: number, navigation?: ArchiveNavigation) {
   selected = (index + records.length) % records.length;
-  columnMemory[fileLocation(selected).lane] = selected;
+  const cell = cellOfArchive(selected);
+  selectCatalog(catalogIndex(cell), navigation, cell);
+}
+
+/** 选中任意一列里的文件：档案进入档案详情，日志直接在右侧文档里阅读。 */
+function selectCatalog(index: number, navigation?: ArchiveNavigation, cell?: { lane: number; row: number }) {
+  const target = cell ?? catalogCell(index);
+  const file = fileAtIndex(index);
+  activeCell = target;
+  activeFile = file;
+  if (file?.kind === "archive") selected = file.archiveIndex!;
+  ensureColumnMemory();
+  const lane = wrap(target.lane, columnCount());
+  columnMemory[lane] = target.row - 12;
   if (mode === "detail") setMode("archive");
   activeTab = "overview";
-  scene?.select(selected, navigation);
+  scene?.select(index, navigation);
   updateSelection(navigation);
   const columnMove = navigation && "axis" in navigation && navigation.axis === "lane";
   audio.play(columnMove ? "column" : "tick", columnMove ? navigation.direction * .45 : 0);
 }
+
 function stepFile(direction: number) {
-  const files = columnFiles(fileLocation(selected).lane);
+  const files = filesOfLane(activeCell.lane);
   if (files.length < 2) return;
-  select(
-    files[(files.indexOf(selected) + direction + files.length) % files.length],
-    { axis: "row", direction },
-  );
+  const position = Math.max(0, files.findIndex((file) => sameFile(file, activeFile)));
+  const next = (position + direction + files.length) % files.length;
+  selectCatalog(catalogIndex({ lane: activeCell.lane, row: 12 + next }), { axis: "row", direction });
 }
+
 function stepColumn(direction: number) {
-  const lane = fileLocation(selected).lane;
-  const next = wrap(lane + direction, archiveColumns.length);
-  select(columnMemory[next], { axis: "lane", direction });
+  ensureColumnMemory();
+  const lane = activeCell.lane + direction;
+  const total = columnCount();
+  const files = filesOfLane(lane);
+  if (!files.length) {
+    // 空类别也要能停留：只更新列名和计数，不移动实际文件。
+    activeFile = null;
+    activeCell = { lane, row: 12 };
+    scene?.select(catalogIndex(activeCell), { axis: "lane", direction });
+    updateSelection({ axis: "lane", direction });
+    audio.play("column", direction * .45);
+    return;
+  }
+  const slot = Math.min(Math.max(columnMemory[wrap(lane, total)] ?? 0, 0), files.length - 1);
+  selectCatalog(catalogIndex({ lane, row: 12 + slot }), { axis: "lane", direction });
 }
+
 function updateSelection(navigation?: ArchiveNavigation) {
-  const r = records[selected];
-  const { lane } = fileLocation(selected);
-  const files = columnFiles(lane);
-  selectionTitle.update({ text: r.title, animated: motionActive("rollingText") && mode === "archive" });
-  clearanceTitle.update({ text: r.clearance, animated: motionActive("rollingText") && mode === "archive" });
-  categoryTitle.update({ text: r.category, animated: motionActive("rollingText") && mode === "archive" });
+  ensureColumnMemory();
+  const lane = activeCell.lane;
+  const files = filesOfLane(lane);
+  const file = activeFile;
+  const position = file ? Math.max(0, files.findIndex((item) => sameFile(item, file))) : 0;
+  const laneIndex = wrap(lane, columnCount());
   const direction =
     navigation && "axis" in navigation
       ? navigation.direction > 0
         ? "up"
         : "down"
       : "auto";
+  const animatedText = motionActive("rollingText") && mode === "archive";
+  const animatedNumber = motionActive("rollingNumbers") && mode === "archive";
+  selectionTitle.update({ text: file?.title ?? "暂无记录", animated: animatedText });
+  clearanceTitle.update({
+    text: file ? (file.kind === "archive" ? records[selected].clearance : "JOURNAL") : "EMPTY",
+    animated: animatedText,
+  });
+  categoryTitle.update({ text: file?.category ?? columnNames()[laneIndex] ?? "", animated: animatedText });
+  const idPrefix = $("#selected-id");
+  if (idPrefix.firstChild) idPrefix.firstChild.textContent = file?.kind === "journal" ? "J-" : "X-";
   selectedCode.update({
-    value: Number(r.id.slice(2)),
-    animated: motionActive("rollingNumbers") && mode === "archive",
+    value: file ? codeNumber(file.code) : 0,
+    animated: animatedNumber,
     direction,
   });
   fileCounter.update({
-    value: files.indexOf(selected) + 1,
-    animated: motionActive("rollingNumbers") && mode === "archive",
+    value: file ? position + 1 : 0,
+    animated: animatedNumber,
     direction:
       navigation && "axis" in navigation && navigation.axis === "row"
         ? direction
@@ -629,24 +702,22 @@ function updateSelection(navigation?: ArchiveNavigation) {
   });
   $(".count-total").textContent = String(files.length).padStart(2, "0");
   columnCounter.update({
-    value: lane + 1,
-    animated: motionActive("rollingNumbers") && mode === "archive",
+    value: laneIndex + 1,
+    animated: animatedNumber,
     direction:
       navigation && "axis" in navigation && navigation.axis === "lane"
         ? direction
         : "auto",
   });
-  columnTitle.update({ text: archiveColumns[lane], animated: motionActive("rollingText") && mode === "archive" });
-  $<HTMLButtonElement>('[data-action="column-prev"]').disabled = false;
-  $<HTMLButtonElement>('[data-action="column-next"]').disabled = false;
-  fileTicks.forEach((button, slot) => {
-    const index = files[slot], record = records[index];
-    button.dataset.select = String(index);
-    button.setAttribute("aria-label", `选择档案 ${record.id} ${record.title}`);
-    button.title = `${record.id} · ${record.title}`;
-    button.classList.toggle("selected", index === selected);
-    button.setAttribute("aria-pressed", String(index === selected));
-  });
+  columnTitle.update({ text: columnNames()[laneIndex] ?? "", animated: animatedText });
+  const total = $("#column-total");
+  if (total) total.textContent = String(columnCount()).padStart(2, "0");
+  $("#file-ticks").innerHTML = files
+    .map((item, slot) => {
+      const active = sameFile(item, file);
+      return `<button data-catalog="${catalogIndex({ lane, row: 12 + slot })}" class="${active ? "selected" : ""}" aria-pressed="${active}" aria-label="${escapeHtml(item.code)} ${escapeHtml(item.title)}" title="${escapeHtml(item.code)} · ${escapeHtml(item.title)}"></button>`;
+    })
+    .join("");
   $("#saved-count").textContent = String(saved.size).padStart(2, "0");
 }
 function replayBoot(forcePreview = false) {
@@ -659,19 +730,34 @@ function replayBootAfterModal(forcePreview: boolean) {
   lastStep = "";
   setMode(!motionActive("boot") && !forcePreview ? "archive" : "boot");
   audio.restartBoot();
-  scene?.select(0);
+  activeCell = cellOfArchive(0);
+  activeFile = fileAtIndex(catalogIndex(activeCell));
+  scene?.select(catalogIndex(activeCell));
   selected = 0;
   updateSelection();
   if (!forcePreview) audio.play("ui-tick");
 }
 function openFile() {
   if (!ready) return;
+  if (activeFile?.kind === "journal" && activeFile.entry) {
+    journalReader.open(activeFile.entry, activeFile.category);
+    audio.play("open");
+    return;
+  }
+  if (!activeFile) {
+    notify("这个类别还没有日志");
+    return;
+  }
   closeModal(() => {
     setMode("detail");
     audio.play("open");
   });
 }
 function toggleSaved() {
+  if (activeFile?.kind !== "archive") {
+    notify("日志不支持档案收藏");
+    return;
+  }
   const id = records[selected].id;
   if (saved.has(id)) saved.delete(id);
   else saved.add(id);
@@ -949,6 +1035,10 @@ document.addEventListener("click", (e) => {
     audio.play("confirm");
     return;
   }
+  if (el.dataset.catalog) {
+    selectCatalog(Number(el.dataset.catalog));
+    return;
+  }
   if (el.dataset.select) {
     select(Number(el.dataset.select));
     return;
@@ -1069,6 +1159,14 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.preventDefault();
       planPage.close();
+      audio.play("back");
+    }
+    return;
+  }
+  if (musicPage.isOpen) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      musicPage.close();
       audio.play("back");
     }
     return;
@@ -1311,10 +1409,10 @@ function frame(ms: number) {
   requestAnimationFrame(frame);
 }
 function bindScene(scene: ArchiveScene, cell?: { lane: number; row: number }) {
-    scene.select(selected, cell ? { cell } : undefined);
+    scene.select(catalogIndex(cell ?? activeCell), cell ? { cell } : undefined);
     scene.onSelect = (i, cell) => {
-      if (mode !== "archive" || modal || viewer?.isOpen) return;
-      select(i, cell ? { cell } : undefined);
+      if (i === null || mode !== "archive" || modal || viewer?.isOpen) return;
+      selectCatalog(i, cell ? { cell } : undefined, cell);
     };
     scene.onNavigate = (axis, direction) => {
       if (mode !== "archive" || modal || viewer?.isOpen) return;
@@ -1323,7 +1421,8 @@ function bindScene(scene: ArchiveScene, cell?: { lane: number; row: number }) {
     };
     scene.onHover = (i) => {
       const label = $("#hover-label");
-      if (i === null) {
+      const file = i === null ? null : fileAtIndex(i);
+      if (!file) {
         label.hidden = true;
         hoverCode.finish();
         hoverTitle.finish();
@@ -1332,10 +1431,10 @@ function bindScene(scene: ArchiveScene, cell?: { lane: number; row: number }) {
       const animated = motionActive("rollingText") && mode === "archive";
       const numbersAnimated = motionActive("rollingNumbers") && mode === "archive";
       hoverCode.update({
-        value: Number(records[i].id.slice(2)),
+        value: codeNumber(file.code),
         animated: !label.hidden && numbersAnimated,
       });
-      hoverTitle.update({ text: records[i].title, animated: !label.hidden && animated });
+      hoverTitle.update({ text: file.title, animated: !label.hidden && animated });
       label.hidden = false;
       // Prepare the first visible value so the next hover can animate immediately.
       hoverCode.update({ animated: numbersAnimated });

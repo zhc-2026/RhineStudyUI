@@ -19,17 +19,19 @@ import { applyTextureQuality, resizeQuality } from "./quality-renderer";
 import { CardAppearance } from "./appearance";
 import { configureInternalOptics } from "./internal-optics";
 import { DecryptionController } from "./decryption";
-import { fileAtSlot, fileLocation } from "./data";
+import { catalogCell, codeNumber, columnCount, fileAtIndex, filesOfLane } from "./catalog";
 import {
   cellKey,
   sameCell,
   selectionCell,
   fileAtCell,
   poolCell,
+  poolSlot,
   LOOP_COLUMNS,
   LOOP_ROWS,
   COLUMN_SPACING,
   ROW_SPACING,
+  wrap,
   type ArchiveCell,
   type ArchiveNavigation,
 } from "./archive-loop";
@@ -241,7 +243,7 @@ export class ArchiveScene {
   private aoKernelSize = 32;
   private displayHeight = 0;
   private layoutKind = "";
-  onSelect?: (index: number, cell?: ArchiveCell) => void;
+  onSelect?: (index: number | null, cell?: ArchiveCell) => void;
   onHover?: (index: number | null) => void;
   onNavigate?: (axis: "row" | "lane", direction: number) => void;
   constructor(
@@ -570,8 +572,10 @@ export class ArchiveScene {
     if (mode !== "archive") this.pendingPulse = null;
     this.looping = mode !== "hidden";
     if (!this.looping) {
-      const canonical = fileLocation(fileAtSlot(this.selectedSlot));
-      this.selectedCell = { lane: canonical.lane, row: canonical.row };
+      const laneCount = Math.max(1, columnCount());
+      const lane = wrap(this.selectedCell.lane, laneCount);
+      const files = filesOfLane(lane);
+      this.selectedCell = { lane, row: files.length ? 12 + wrap(this.selectedCell.row - 12, files.length) : 12 };
       this.coordinateOrigin = { lane: 0, row: 0 };
       for (const old of this.outgoing) {
         this.scene.remove(old.group);
@@ -700,8 +704,8 @@ export class ArchiveScene {
     if (!this.navigatingDrag) this.cancelPointer();
     this.setHover(null);
     this.lastInteraction = this.clock;
-    const next = fileLocation(index).slot;
-    const canonical = fileLocation(index);
+    const canonical = catalogCell(index);
+    const next = poolSlot(canonical);
     const cell = this.looping
       ? selectionCell(index, this.selectedCell, navigation)
       : { lane: canonical.lane, row: canonical.row };
@@ -782,7 +786,7 @@ export class ArchiveScene {
     c.fillText("INTERNAL DATABASE", 25, 174);
     c.fillStyle = "#171713";
     c.font = "bold 130px MiSans";
-    c.fillText("NO." + String(index + 1).padStart(3, "0"), 22, 360);
+    c.fillText("NO." + String(codeNumber(fileAtIndex(index)?.code ?? "") || index + 1).padStart(3, "0"), 22, 360);
     c.fillRect(782, 32, 221, 39);
     c.fillStyle = "#eee9de";
     c.font = "24px MiSans";
