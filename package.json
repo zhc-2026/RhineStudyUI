@@ -1,6 +1,6 @@
 {
   "name": "rhine-lab-study",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "RhineStudy — 莱茵生命风格的学习助手：学习计划、专注计时、日志、本地音乐与插件。基于 RhineLabUI 修改。",
   "license": "MIT",
   "private": true,
