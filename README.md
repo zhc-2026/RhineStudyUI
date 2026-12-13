@@ -10,41 +10,43 @@
 
 ### 主界面与启动
 
-| macOS 启动 | Windows 启动 |
-| --- | --- |
-| ![macOS 启动终端](docs/images/startup-mac.jpg) | ![Windows 启动终端](docs/images/startup-windows.jpg) |
+![macOS 启动终端](docs/images/startup-mac.jpg)
+
+![Windows 启动终端](docs/images/startup-windows.jpg)
 
 ### 学习计划
 
-| 今日任务与状态 | 日计划编辑 |
-| --- | --- |
-| ![计划与任务状态](docs/images/plan-today.jpg) | ![日计划编辑](docs/images/plan-editor.jpg) |
+![今日任务与状态](docs/images/plan-today.jpg)
 
-| 手动新增计划 | 用 JS 批量导入 |
-| --- | --- |
-| ![手动新增计划](docs/images/plan-manual.jpg) | ![用 JS 导入计划](docs/images/plan-js.jpg) |
+![日计划编辑](docs/images/plan-editor.jpg)
 
-任务到点会在右上角出现提醒：
+![手动新增计划](docs/images/plan-manual.jpg)
+
+![用 JS 批量导入计划](docs/images/plan-js.jpg)
 
 ![任务完成提醒](docs/images/plan-reminder.jpg)
 
 ### 专注计时与本地数据
 
-| 专注计时浮窗 | 数据写入本地文件夹 |
-| --- | --- |
-| ![专注计时](docs/images/focus-timer.png) | ![本地数据目录](docs/images/storage-local.png) |
+![专注计时浮窗](docs/images/focus-timer.png)
+
+![数据写入本地文件夹](docs/images/storage-local.png)
 
 ### 音乐
 
-| 音乐页 | 播放浮窗 |
-| --- | --- |
-| ![音乐页](docs/images/music-page.jpg) | ![播放浮窗](docs/images/music-player.jpg) |
+![音乐页](docs/images/music-page.jpg)
 
-| 在线搜索 | 本地导入 | 扫码登录 |
-| --- | --- | --- |
-| ![在线搜索](docs/images/music-search.jpg) | ![本地音频导入](docs/images/music-import.jpg) | ![扫码登录](docs/images/music-login.jpg) |
+![播放浮窗](docs/images/music-player.jpg)
+
+![在线搜索](docs/images/music-search.jpg)
+
+![本地音频导入](docs/images/music-import.jpg)
+
+![扫码登录](docs/images/music-login.jpg)
 
 三维档案阵列、开场动画与完整操作演示以视频为主，未随仓库分发。
+
+## 开发说明
 
 ## 开发说明
 
