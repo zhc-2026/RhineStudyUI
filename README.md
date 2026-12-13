@@ -6,48 +6,6 @@
 
 > 非官方同人作品，与《明日方舟》及莱茵生命的权利方无隶属关系。原作名称、标志与设定的权利归各自权利人所有。
 
-## 界面预览
-
-### 主界面与启动
-
-![macOS 启动终端](docs/images/startup-mac.jpg)
-
-![Windows 启动终端](docs/images/startup-windows.jpg)
-
-### 学习计划
-
-![今日任务与状态](docs/images/plan-today.jpg)
-
-![日计划编辑](docs/images/plan-editor.jpg)
-
-![手动新增计划](docs/images/plan-manual.jpg)
-
-![用 JS 批量导入计划](docs/images/plan-js.jpg)
-
-![任务完成提醒](docs/images/plan-reminder.jpg)
-
-### 专注计时与本地数据
-
-![专注计时浮窗](docs/images/focus-timer.png)
-
-![数据写入本地文件夹](docs/images/storage-local.png)
-
-### 音乐
-
-![音乐页](docs/images/music-page.jpg)
-
-![播放浮窗](docs/images/music-player.jpg)
-
-![在线搜索](docs/images/music-search.jpg)
-
-![本地音频导入](docs/images/music-import.jpg)
-
-![扫码登录](docs/images/music-login.jpg)
-
-三维档案阵列、开场动画与完整操作演示以视频为主，未随仓库分发。
-
-## 开发说明
-
 ## 开发说明
 
 本项目的代码主要由 **DeepSeek V4.1 Flash** 按需求生成并持续迭代：需求、功能取舍、实际测试与验收由仓库维护者完成，具体实现、重构与问题修复由模型生成。上游 RhineLabUI 的原始三维场景与视觉规范由原作者 LBEILC 创作。
@@ -70,6 +28,26 @@
 - 到点提醒：日计划任务结束时右上角滑入提示，可直接标记完成或超时；60 秒未选择会自动记为超时并保留提醒，之后仍可修改。
 - 支持用 `.js` 文件批量导入周 / 日 / 自定义计划，也可导出 JSON 备份。
 
+<img src="docs/images/plan-today.jpg" width="560" alt="今日任务与状态">
+
+*左上角显示当前时间与进行中的任务，右侧计划页按状态列出任务。*
+
+<img src="docs/images/plan-editor.jpg" width="560" alt="日计划编辑">
+
+*日计划里每条任务都可以编辑起止时间、紧急与重要程度。*
+
+<img src="docs/images/plan-manual.jpg" width="560" alt="手动新增计划">
+
+*手动新增一条计划，开始与结束时间可以跨天。*
+
+<img src="docs/images/plan-js.jpg" width="560" alt="用 JS 批量导入计划">
+
+*用 `.js` 文件一次导入整周计划，日期、开始时间和标题重复的条目会自动跳过。*
+
+<img src="docs/images/plan-reminder.jpg" width="520" alt="任务完成提醒">
+
+*任务到点后从右上角滑入提醒，可以直接标记完成或超时。*
+
 #### 放进 plans/ 文件夹自动读取
 
 除了手动导入，也可以像 mods 文件夹那样使用项目根目录的 `plans/`：
@@ -89,6 +67,10 @@
 - 四种提醒音：玻璃 / 电子 / 木铃 / 静音，可试听。
 - 收起后右上角继续显示剩余时间，刷新页面按真实时间恢复。
 
+<img src="docs/images/focus-timer.png" width="360" alt="专注计时浮窗">
+
+*专注计时浮窗，可拖动、可自定义时长，收起后导航里继续显示剩余时间。*
+
 ### 日志
 
 - 通用日志系统，不限于学习：默认类别为「日记 / 学习 / 生活 / 想法」，类别名称可改、可增删。
@@ -107,6 +89,26 @@
 - 账号页提供二维码登录（酷狗 App、手机 QQ、微信、网易云音乐 App），登录凭据保存在 `data/musicbridge/cookies.json`；退出登录会清除对应来源的凭据。
 - 网易云不登录就能搜索、看每日推荐并播放大部分曲目；酷狗、QQ 未登录时部分曲目会提示需要登录或会员。
 - 本地音乐播放时自动暂停环境配乐，暂停后恢复。
+
+<img src="docs/images/music-page.jpg" width="600" alt="音乐页">
+
+*音乐页占据主页面右侧：来源切换、搜索、推荐、歌单和账号都在这里。*
+
+<img src="docs/images/music-player.jpg" width="380" alt="播放浮窗">
+
+*播放控制留在浮窗上，按钮都是线条图标，支持顺序 / 单曲循环 / 随机。*
+
+<img src="docs/images/music-search.jpg" width="400" alt="在线搜索">
+
+*在线来源支持按歌曲、歌单、专辑、歌手搜索，结果可以直接作为歌单播放。*
+
+<img src="docs/images/music-import.jpg" width="400" alt="本地音频导入">
+
+*本地来源里可以一次导入多个音频文件，保存在 `data/music/`。*
+
+<img src="docs/images/music-login.jpg" width="460" alt="扫码登录">
+
+*账号页扫码登录，登录凭据保存在 `data/musicbridge/` 下。*
 
 在线音乐通过本机 `RhineMusicDatabase` 的 MusicBridge 插件转发，属于开发模式功能，配置方式见下文「在线音乐」。
 
@@ -133,6 +135,14 @@ npm run dev
 - Windows：`start-windows.cmd`（内容与 `启动终端.cmd` 相同）
 
 首次运行会自动检测 Node 版本、安装依赖、下载网易云插件并准备 MusicBridge，然后启动服务并打开浏览器。
+
+<img src="docs/images/startup-mac.jpg" width="480" alt="macOS 启动脚本">
+
+*macOS 双击 `start-mac.command`，首次运行自动完成依赖与在线音乐配置。*
+
+<img src="docs/images/startup-windows.jpg" width="480" alt="Windows 启动脚本">
+
+*Windows 双击 `start-windows.cmd`，脚本会先检查 Node 版本再启动。*
 
 Windows 首次双击如果被 SmartScreen 拦截，点「更多信息 → 仍要运行」即可。脚本使用 UTF-8 BOM 与 CRLF 行尾，避免中文乱码和批处理解析错误。
 
@@ -219,6 +229,10 @@ unzip -o /tmp/netease.rhineplugin -d music-plugins/netease
 - 第一次启用时会把你当前浏览器里已有的数据导入文件。
 - `data/` 属于个人数据，已在 `.gitignore` 中排除，**不要提交到 GitHub**。
 - 想彻底重置：先关闭页面，再删除 `data/store.json` 和 `data/music/`。
+
+<img src="docs/images/storage-local.png" width="400" alt="数据写入本地文件夹">
+
+*开发模式下，计划、日志、音乐与插件数据都写在项目里的 `data/` 目录。*
 
 ## 操作与快捷键
 
